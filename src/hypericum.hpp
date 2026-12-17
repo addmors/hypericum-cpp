@@ -24,4 +24,9 @@ namespace hypericum
     // Reference-compatible attached form: signature || message.
     std::optional<std::vector<Byte>> sign_attached(std::span<const Byte> message, std::span<const Byte> secret_key);
     std::optional<std::vector<Byte>> open_signed(std::span<const Byte> signed_message, std::span<const Byte> public_key);
+    namespace detail
+    {
+        std::array<Digest256, 3> random_seeds();
+    }
 }
+#include "scheme.hpp"

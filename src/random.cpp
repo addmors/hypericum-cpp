@@ -7,7 +7,7 @@
 #include <stdexcept>
 namespace hypericum
 {
-    KeyPair generate_keypair()
+    std::array<Digest256, 3> detail::random_seeds()
     {
         std::array<Byte, 96> entropy{};
 #ifdef _WIN32
@@ -32,6 +32,11 @@ namespace hypericum
             prf_seed[i] = entropy[32 + i];
             public_seed[i] = entropy[64 + i];
         }
-        return generate_keypair(secret, prf_seed, public_seed);
+        return {secret, prf_seed, public_seed};
+    }
+    KeyPair generate_keypair()
+    {
+        const auto seeds = detail::random_seeds();
+        return generate_keypair(seeds[0], seeds[1], seeds[2]);
     }
 }

@@ -48,7 +48,7 @@ namespace hypericum
         h.update(right);
         return h.digest256();
     }
-    Digest256 thk(const Digest256 &seed, const Address &adrs, const std::array<Digest256, 37> &roots)
+    Digest256 thk(const Digest256 &seed, const Address &adrs, std::span<const Digest256> roots)
     {
         auto h = prefix(seed, adrs);
         for (const auto &root : roots)

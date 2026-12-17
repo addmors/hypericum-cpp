@@ -1,4 +1,67 @@
-# Full Hypericum implementation (stage 2 update)
+# Hypericum C++20: six parameter sets
+
+Select the parameter set in C++, not in CMake. Include `hypericum.hpp`:
+
+```cpp
+using Scheme = hypericum::Hypericum<hypericum::Mode::b_256_64>;
+const auto keys = Scheme::generate_keypair();
+const std::array<hypericum::Byte, 3> message{'a', 'b', 'c'};
+const auto signature = Scheme::sign(message, keys.secret_key);
+const bool valid = signature && Scheme::verify(message, *signature, keys.public_key);
+```
+
+All six specializations can coexist in one executable. Each exposes `Signature`
+(`std::array` with a compile-time size), `PublicKey`, `SecretKey`, `KeyPair`,
+`params`, `signature_bytes`, seeded/OS-random `generate_keypair`, `sign`, `verify`,
+`sign_attached` and `open_signed`. The non-template functions remain the legacy
+`b_256_64` API. The demo selects its mode with a single `using Scheme = ...`.
+
+| Mode | Total height | Layers | XMSS height | FORS height | Revealed FORS trees | Signature bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| `b_128_20` | 20 | 5 | 4 | 9 | 17 | 16376 |
+| `b_256_20` | 21 | 7 | 3 | 10 | 35 | 27392 |
+| `b_256_64` | 66 | 22 | 3 | 9 | 37 | 59132 |
+| `m_128_20` | 20 | 2 | 10 | 11 | 13 | 9772 |
+| `m_256_20` | 26 | 2 | 13 | 18 | 14 | 13484 |
+| `m_256_64` | 68 | 4 | 17 | 18 | 14 | 18932 |
+
+Keys remain 64/128 bytes in every mode. Raw keys/signatures do **not** contain a
+mode identifier: store the chosen mode alongside them in your application and
+always verify with that same mode. Do not infer a mode from key length.
+
+The parameterized signer accumulates FORS/XMSS roots while constructing paths;
+it does not parse freshly serialized signatures. WOTS public-key recovery uses
+the structured signature and hashes only the remaining chain steps.
+
+## Mode validation
+
+`hypericum_mode_tests` checks sizes, all constrained digest bits, every digest
+address bit and malformed lengths for all six modes, and compiles every API.
+Pass a mode name for full key generation, signing, verification and tamper tests:
+
+```powershell
+E:/hyper-2/build-modes/Release/hypericum_mode_tests.exe m_128_20
+```
+
+The three `b` roundtrips are registered with CTest by default. With reference
+cross-checking enabled, the additional `crosscheck_b_128_20` and
+`crosscheck_b_256_20` tests compare keys and every signature byte with separately
+compiled, unmodified C references and verify both directions. `b_256_64` is
+also compared against the legacy API, whose full reference suite is retained.
+
+**Performance/validation limit:** the two `m_256` modes have millions of FORS
+leaves, and `m_256_64` has 131072 WOTS keys per XMSS tree. They are implemented
+and compiled, but full roundtrips are not part of the default suite and must not
+be assumed validated merely because the structural tests pass. Enable
+`-DHYPERICUM_EXPENSIVE_TESTS=ON` to register all three `m` roundtrips (up to 24 hours
+per test). This CMake option controls tests only, never available modes.
+
+The implementation remains experimental, unaudited, not constant-time and
+without guaranteed secret erasure. Do not use it for production secrets.
+
+---
+
+## Historical full-implementation notes (b_256_64)
 
 The stage-1 notes below are historical. The implementation now includes **full
 Hypericum b_256_64**: FORS+C, XMSS (height 3), XMSSMT (22 layers, total height 66),
@@ -55,7 +118,8 @@ ctest --test-dir E:/hyper-2/build -C Release -R hypericum_full_tests -V
 
 Full tests are labeled `full;slow`; Release can take several minutes with the
 small, bitwise Streebog implementation. Use `-LE slow` for the fast hash/WOTS suite.
-Only `b_256_64` is implemented; no claim is made for other parameter sets.
+These historical full-suite results concern the legacy `b_256_64` API;
+see the mode validation section above for the parameterized API.
 
 **Security:** still experimental, unaudited, not constant-time, and without
 reliable erasure of secret copies. Full Hypericum is stateless; the one-time-use
