@@ -40,7 +40,7 @@ address bit and malformed lengths for all six modes, and compiles every API.
 Pass a mode name for full key generation, signing, verification and tamper tests:
 
 ```powershell
-E:/hyper-2/build-modes/Release/hypericum_mode_tests.exe m_128_20
+build-modes/Release/hypericum_mode_tests.exe m_128_20
 ```
 
 The three `b` roundtrips are registered with CTest by default. With reference
@@ -69,7 +69,7 @@ full ADRS, deterministic detached/attached signing and strict verification.
 
 ## Current API
 
-Public header: `E:/hyper-2/src/hypericum.hpp` (`namespace hypericum`).
+Public header: `src/hypericum.hpp` (`namespace hypericum`).
 
 - `generate_keypair()` uses the OS cryptographic RNG (MSVC `rand_s` on Windows,
   `/dev/urandom` on Unix) and throws on entropy failure.
@@ -92,7 +92,7 @@ Malformed signing-key length or an excessive iteration limit throws
 
 ## Full signature cross-tests
 
-`E:/hyper-2/tests/full_tests.cpp` tests three distinct fixed seed triples and
+`tests/full_tests.cpp` tests three distinct fixed seed triples and
 messages of 0, 33 and 1025 bytes. With cross-check enabled it verifies:
 
 1. Exact public and secret key equality.
@@ -113,7 +113,7 @@ Signing uses the original C signing function with no RNG substitution involved.
 Run everything with the commands below. Run just the full suite with:
 
 ```powershell
-ctest --test-dir E:/hyper-2/build -C Release -R hypericum_full_tests -V
+ctest --test-dir build -C Release -R hypericum_full_tests -V
 ```
 
 Full tests are labeled `full;slow`; Release can take several minutes with the
@@ -141,44 +141,68 @@ FORS+C, XMSS, XMSSMT, key management and the complete signing API are not implem
 
 ## Build and test (PowerShell, Visual Studio 2022)
 
+Run from the repository root:
+
 ```powershell
-cmake -S E:/hyper-2 -B E:/hyper-2/build -G "Visual Studio 17 2022" -A x64
-cmake --build E:/hyper-2/build --config Release --parallel
-ctest --test-dir E:/hyper-2/build -C Release --output-on-failure
+git submodule update --init --recursive
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
 ```
 
-By default tests compile the original C sources from `E:/hypericum_tc26` into
-an isolated reference library; no original files are modified. Override with
-`-DHYPERICUM_REFERENCE_DIR=...`. The production `hypericum` library never links
-the reference. For a completely standalone build:
+By default tests compile the original C sources from the Git submodule
+`third_party/hypericum_tc26` into an isolated reference library. The submodule
+pins the reference to a specific commit; no original files are modified. The
+production `hypericum` library never links the reference.
+
+Clone with the reference included:
 
 ```powershell
-cmake -S E:/hyper-2 -B E:/hyper-2/build-standalone -DHYPERICUM_CROSSCHECK=OFF
-cmake --build E:/hyper-2/build-standalone --config Release --parallel
-ctest --test-dir E:/hyper-2/build-standalone -C Release --output-on-failure
+git clone --recurse-submodules <repository-url>
+cd <repository-directory>
+```
+
+For an existing clone, initialize the reference before configuring CMake:
+
+```powershell
+git submodule update --init --recursive
+```
+
+Run that command again after pulling changes that update the reference commit.
+To use a separate reference checkout, pass
+`-DHYPERICUM_REFERENCE_DIR=/path/to/hypericum_tc26`. Existing build directories
+retain their cached path; set `-DHYPERICUM_REFERENCE_DIR=third_party/hypericum_tc26`
+when reconfiguring from the repository root, or use a fresh build directory.
+
+For a completely standalone build without C-reference comparisons:
+
+```powershell
+cmake -S . -B build-standalone -DHYPERICUM_CROSSCHECK=OFF
+cmake --build build-standalone --config Release --parallel
+ctest --test-dir build-standalone -C Release --output-on-failure
 ```
 
 ## Components
 
-- `E:/hyper-2/src/streebog/`: byte-oriented 256/512-bit Streebog, explicit
+- `src/streebog/`: byte-oriented 256/512-bit Streebog, explicit
   S/P/L transforms, 12 rounds, no SIMD or large precalculated tables.
   Streaming `update`; finalization copies state and can be repeated.
   `digest()` returns the full internal 64-byte final state; for a conventional
   256-bit digest use `digest256()` on a 256-bit context.
-- `E:/hyper-2/src/adrs.hpp`: 28-byte, big-endian ADRS-lite. Only WOTS hash,
+- `src/adrs.hpp`: 28-byte, big-endian ADRS-lite. Only WOTS hash,
   WOTS public key, message selection and WOTS key generation types are exposed;
   layer, tree and keypair fields are fixed at zero. Suffix behavior preserves
   reference serialization, including ignored fields for non-chain types.
-- `E:/hyper-2/src/hash.hpp`: F, T_l, PRF and H_select.
-- `E:/hyper-2/src/wotsc.hpp`: 64 chains of length 15; high-nibble-first digits;
+- `src/hash.hpp`: F, T_l, PRF and H_select.
+- `src/wotsc.hpp`: 64 chains of length 15; high-nibble-first digits;
   checksum sum 480; salt counter encoded big-endian. Signature is 2048 bytes
   of elements followed by 4 bytes of salt. Search exhaustion returns nullopt
   (unlike the C reference, which incorrectly returns success).
-- `E:/hyper-2/tools/refbuild/`: test-only C reference bridge and
+- `tools/refbuild/`: test-only C reference bridge and
   `reference_vectors` executable printing known hashes.
-- `E:/hyper-2/tools/transcribe_constants.py`: optional development helper to
+- `tools/transcribe_constants.py`: optional development helper to
   transcribe public standard constants; not required for building. Constants
-  are committed in `E:/hyper-2/src/streebog/constants.hpp`.
+  are committed in `src/streebog/constants.hpp`.
 
 Byte-stream inputs/outputs are in the reference implementation's order.
 RFC 6986 displays bit vectors in the opposite byte order; tests reverse the
@@ -204,6 +228,6 @@ The implementation is not constant-time (S-box lookups, bit-dependent L transfor
 chain lengths and salt search), and does not guarantee erasure of secret copies.
 ADRS-lite must be extended before integration into multi-key trees.
 
-The C reference remains under its original licensing and is compiled from its
-original location only for optional tests. No reference algorithm source is
+The C reference remains under its original licensing and is compiled from the
+pinned submodule only for optional tests. No reference algorithm source is
 copied into the new library; the constants are public standard parameters.

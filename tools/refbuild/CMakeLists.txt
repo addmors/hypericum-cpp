@@ -1,6 +1,6 @@
 set(R "${HYPERICUM_REFERENCE_DIR}")
 if(NOT EXISTS "${R}/wotsc.c")
-  message(FATAL_ERROR "Reference not found; set HYPERICUM_REFERENCE_DIR or disable HYPERICUM_CROSSCHECK")
+  message(FATAL_ERROR "Reference not found at ${R}. From the repository root run: git submodule update --init --recursive. Alternatively set HYPERICUM_REFERENCE_DIR to an existing reference checkout or configure with -DHYPERICUM_CROSSCHECK=OFF")
 endif()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/current-paramset.h" "#pragma once\n#include \"paramsets/params_b_256_64.h\"\n")
 add_library(hypericum_reference STATIC

@@ -40,7 +40,7 @@ if(BUILD_TESTING)
 
   target_link_libraries(hypericum_tests PRIVATE hypericum)
   add_test(NAME hypericum_tests COMMAND hypericum_tests)
-  set(HYPERICUM_REFERENCE_DIR "E:/hypericum_tc26" CACHE PATH "Original C implementation (tests only)")
+  set(HYPERICUM_REFERENCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/hypericum_tc26" CACHE PATH "Original C implementation (tests only)")
   option(HYPERICUM_CROSSCHECK "Build cross-check against original C sources" ON)
   if(HYPERICUM_CROSSCHECK)
     target_link_libraries(hypericum_full_tests PRIVATE hypericum_reference)
